@@ -12,6 +12,7 @@ use dprint_core::plugins::PluginResolveConfigurationResult;
 use dprint_core::plugins::SyncFormatRequest;
 use dprint_core::plugins::SyncHostFormatRequest;
 use dprint_core::plugins::SyncPluginHandler;
+use dprint_core::plugins::decode_file_bytes;
 
 struct RuffPluginHandler;
 
@@ -50,7 +51,8 @@ impl SyncPluginHandler<Configuration> for RuffPluginHandler {
         version
       ),
       update_url: Some("https://plugins.dprint.dev/dprint/dprint-plugin-ruff/latest.json".to_string()),
-      supports_range_formatting: Some(true),
+      supports_range_formatting: true,
+      skip_stable_format: false,
     }
   }
 
@@ -67,12 +69,13 @@ impl SyncPluginHandler<Configuration> for RuffPluginHandler {
     request: SyncFormatRequest<Configuration>,
     _format_with_host: impl FnMut(SyncHostFormatRequest) -> FormatResult,
   ) -> FormatResult {
-    let file_text = String::from_utf8(request.file_bytes).map_err(FormatError::new)?;
-    match request.range {
+    let (file_text, encoding) = decode_file_bytes(request.file_bytes)?;
+    let range = request.range.map(|range| encoding.text_range(&file_text, range));
+    match range {
       Some(range) => super::format_text_range(request.file_path, &file_text, range, request.config),
       None => super::format_text(request.file_path, &file_text, request.config),
     }
-    .map(|maybe_text| maybe_text.map(|t| t.into_bytes()))
+    .map(|maybe_text| maybe_text.map(|t| encoding.encode(t)))
     .map_err(FormatError::new)
   }
 }
