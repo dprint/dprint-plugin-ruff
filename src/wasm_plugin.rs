@@ -4,6 +4,7 @@ use dprint_core::configuration::{ConfigKeyMap, GlobalConfiguration};
 use dprint_core::generate_plugin_code;
 use dprint_core::plugins::CheckConfigUpdatesMessage;
 use dprint_core::plugins::ConfigChange;
+use dprint_core::plugins::FileEncoding;
 use dprint_core::plugins::FileMatchingInfo;
 use dprint_core::plugins::FormatError;
 use dprint_core::plugins::FormatResult;
@@ -71,12 +72,19 @@ impl SyncPluginHandler<Configuration> for RuffPluginHandler {
   ) -> FormatResult {
     let (file_text, encoding) = decode_file_bytes(request.file_bytes)?;
     let range = request.range.map(|range| encoding.text_range(&file_text, range));
-    match range {
+    // formatting the whole file removes a UTF-8 byte order mark, but formatting a range
+    // only changes the range
+    let removes_utf8_bom = range.is_none() && encoding == FileEncoding::Utf8Bom;
+    let maybe_text = match range {
       Some(range) => super::format_text_range(request.file_path, &file_text, range, request.config),
       None => super::format_text(request.file_path, &file_text, request.config),
     }
-    .map(|maybe_text| maybe_text.map(|t| encoding.encode(t)))
-    .map_err(FormatError::new)
+    .map_err(FormatError::new)?;
+    if removes_utf8_bom {
+      // the file changes even when the text is already formatted, since the mark is removed
+      return Ok(Some(FileEncoding::Utf8.encode(maybe_text.unwrap_or(file_text))));
+    }
+    Ok(maybe_text.map(|t| encoding.encode(t)))
   }
 }
 
