@@ -4,7 +4,6 @@ use dprint_core::configuration::{ConfigKeyMap, GlobalConfiguration};
 use dprint_core::generate_plugin_code;
 use dprint_core::plugins::CheckConfigUpdatesMessage;
 use dprint_core::plugins::ConfigChange;
-use dprint_core::plugins::FileEncoding;
 use dprint_core::plugins::FileMatchingInfo;
 use dprint_core::plugins::FormatError;
 use dprint_core::plugins::FormatResult;
@@ -13,7 +12,7 @@ use dprint_core::plugins::PluginResolveConfigurationResult;
 use dprint_core::plugins::SyncFormatRequest;
 use dprint_core::plugins::SyncHostFormatRequest;
 use dprint_core::plugins::SyncPluginHandler;
-use dprint_core::plugins::decode_file_bytes;
+use dprint_core::plugins::format_file_bytes_as_text;
 
 struct RuffPluginHandler;
 
@@ -70,21 +69,13 @@ impl SyncPluginHandler<Configuration> for RuffPluginHandler {
     request: SyncFormatRequest<Configuration>,
     _format_with_host: impl FnMut(SyncHostFormatRequest) -> FormatResult,
   ) -> FormatResult {
-    let (file_text, encoding) = decode_file_bytes(request.file_bytes)?;
-    let range = request.range.map(|range| encoding.text_range(&file_text, range));
-    // formatting the whole file removes a UTF-8 byte order mark, but formatting a range
-    // only changes the range
-    let removes_utf8_bom = range.is_none() && encoding == FileEncoding::Utf8Bom;
-    let maybe_text = match range {
-      Some(range) => super::format_text_range(request.file_path, &file_text, range, request.config),
-      None => super::format_text(request.file_path, &file_text, request.config),
-    }
-    .map_err(FormatError::new)?;
-    if removes_utf8_bom {
-      // the file changes even when the text is already formatted, since the mark is removed
-      return Ok(Some(FileEncoding::Utf8.encode(maybe_text.unwrap_or(file_text))));
-    }
-    Ok(maybe_text.map(|t| encoding.encode(t)))
+    format_file_bytes_as_text(request.file_bytes, request.range, |file_text, range| {
+      match range {
+        Some(range) => super::format_text_range(request.file_path, &file_text, range, request.config),
+        None => super::format_text(request.file_path, &file_text, request.config),
+      }
+      .map_err(FormatError::new)
+    })
   }
 }
 
