@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::configuration::{Configuration, FixLintErrors, parse_known_module};
-use anyhow::{Result, anyhow};
+use crate::format_text::FormatError;
 use ruff_linter::line_width::{IndentWidth, LineLength};
 use ruff_linter::linter::lint_fix;
 use ruff_linter::registry::Rule;
@@ -17,7 +17,11 @@ use ruff_python_ast::PySourceType;
 use ruff_python_semantic::{NameImport, NameImports};
 use serde::de::{Deserialize, value::StrDeserializer};
 
-pub(crate) fn apply_lint_fixes(file_path: &Path, input_text: &str, config: &Configuration) -> Result<Option<String>> {
+pub(crate) fn apply_lint_fixes(
+  file_path: &Path,
+  input_text: &str,
+  config: &Configuration,
+) -> Result<Option<String>, FormatError> {
   let Some(settings) = config
     .linter_settings
     .get_or_resolve(|| resolve_linter_settings(config))?
@@ -38,7 +42,8 @@ pub(crate) fn apply_lint_fixes(file_path: &Path, input_text: &str, config: &Conf
     settings,
     &source_kind,
     source_type,
-  )?;
+  )
+  .map_err(FormatError::Lint)?;
   let transformed = result.transformed.source_code();
 
   if transformed == input_text {
@@ -49,7 +54,7 @@ pub(crate) fn apply_lint_fixes(file_path: &Path, input_text: &str, config: &Conf
 }
 
 /// Resolves the linter settings, or `None` when no lint fixes are enabled.
-fn resolve_linter_settings(config: &Configuration) -> Result<Option<LinterSettings>> {
+fn resolve_linter_settings(config: &Configuration) -> Result<Option<LinterSettings>, String> {
   let Some(lint_config) = config.fix_lint_errors.as_ref() else {
     return Ok(None);
   };
@@ -110,18 +115,18 @@ fn resolve_enabled_rules(fix_lint_errors: &FixLintErrors) -> Vec<Rule> {
   rules
 }
 
-fn resolve_known_modules(modules: Option<&[String]>, key: &str) -> Result<Vec<IdentifierPattern>> {
+fn resolve_known_modules(modules: Option<&[String]>, key: &str) -> Result<Vec<IdentifierPattern>, String> {
   modules
     .unwrap_or_default()
     .iter()
     .enumerate()
     .map(|(index, module)| {
-      parse_known_module(module).map_err(|message| anyhow!("Invalid fixLintErrors.{key}[{index}]: {message}"))
+      parse_known_module(module).map_err(|message| format!("Invalid fixLintErrors.{key}[{index}]: {message}"))
     })
     .collect()
 }
 
-fn resolve_required_imports(lint_config: &FixLintErrors) -> Result<BTreeSet<NameImport>> {
+fn resolve_required_imports(lint_config: &FixLintErrors) -> Result<BTreeSet<NameImport>, String> {
   lint_config
     .required_imports
     .as_deref()
@@ -129,7 +134,7 @@ fn resolve_required_imports(lint_config: &FixLintErrors) -> Result<BTreeSet<Name
     .iter()
     .try_fold(BTreeSet::new(), |mut resolved_imports, required_import| {
       let imports = NameImports::deserialize(StrDeserializer::<serde::de::value::Error>::new(required_import))
-        .map_err(|error| anyhow!("Invalid required import {required_import:?}: {error}"))?;
+        .map_err(|error| format!("Invalid required import {required_import:?}: {error}"))?;
       resolved_imports.extend(imports.into_imports());
       Ok(resolved_imports)
     })

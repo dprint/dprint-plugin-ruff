@@ -1,13 +1,14 @@
 use std::num::NonZeroU8;
 use std::num::NonZeroU16;
+use std::num::TryFromIntError;
 use std::ops::Range;
 use std::path::Path;
 
 use crate::configuration::Configuration;
-use anyhow::Result;
 use dprint_core::configuration::NewLineKind;
 use dprint_core::configuration::resolve_new_line_kind;
 use ruff_formatter::printer::LineEnding;
+use ruff_python_formatter::FormatModuleError;
 use ruff_python_formatter::PyFormatOptions;
 use ruff_python_formatter::QuoteStyle;
 use ruff_python_formatter::format_module_source;
@@ -15,7 +16,24 @@ use ruff_python_formatter::format_range;
 use ruff_text_size::TextRange;
 use ruff_text_size::TextSize;
 
-pub fn format_text(file_path: &Path, input_text: &str, config: &Configuration) -> Result<Option<String>> {
+/// Error that occurred while formatting Python text.
+#[derive(Debug, thiserror::Error)]
+pub enum FormatError {
+  /// The `fixLintErrors` configuration was not valid.
+  #[error("{0}")]
+  Config(String),
+  /// Ruff failed to apply the lint fixes.
+  #[error("{0}")]
+  Lint(anyhow::Error),
+  /// The text could not be parsed or formatted by Ruff.
+  #[error(transparent)]
+  Format(#[from] FormatModuleError),
+  /// The range to format is larger than Ruff supports.
+  #[error(transparent)]
+  RangeTooLarge(#[from] TryFromIntError),
+}
+
+pub fn format_text(file_path: &Path, input_text: &str, config: &Configuration) -> Result<Option<String>, FormatError> {
   let linted_text = crate::lint::apply_lint_fixes(file_path, input_text, config)?;
   let source_text = linted_text.as_deref().unwrap_or(input_text);
   let options = resolve_options(file_path, input_text, config);
@@ -34,7 +52,7 @@ pub fn format_text_range(
   input_text: &str,
   range: Range<usize>,
   config: &Configuration,
-) -> Result<Option<String>> {
+) -> Result<Option<String>, FormatError> {
   let options = resolve_options(file_path, input_text, config);
   if options.source_type().is_ipynb() {
     return Ok(None);

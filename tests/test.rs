@@ -244,6 +244,7 @@ fn format_reports_invalid_known_module_pattern() {
   // the linter settings are resolved once per configuration, so every file must still get the error
   for _ in 0..2 {
     let error = format_text(&PathBuf::from("file.py"), "import os\n", &config).unwrap_err();
+    assert!(matches!(error, FormatError::Config(_)), "unexpected error: {error:?}");
     assert!(
       error
         .to_string()
@@ -352,6 +353,7 @@ fn should_fail_on_parse_error_js() {
   let config = Configuration::default();
   let err = format_text(&PathBuf::from("./file.py"), "$*&(#*$&#", &config).unwrap_err();
   assert_eq!(err.to_string(), r#"Got unexpected token $ at byte range 0..1"#);
+  assert!(matches!(err, FormatError::Format(_)), "unexpected error: {err:?}");
 }
 
 #[test]
