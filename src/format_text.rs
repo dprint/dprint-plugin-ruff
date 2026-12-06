@@ -5,6 +5,8 @@ use std::path::Path;
 
 use crate::configuration::Configuration;
 use anyhow::Result;
+use dprint_core::configuration::NewLineKind;
+use dprint_core::configuration::resolve_new_line_kind;
 use ruff_formatter::printer::LineEnding;
 use ruff_python_formatter::PyFormatOptions;
 use ruff_python_formatter::QuoteStyle;
@@ -16,7 +18,7 @@ use ruff_text_size::TextSize;
 pub fn format_text(file_path: &Path, input_text: &str, config: &Configuration) -> Result<Option<String>> {
   let linted_text = crate::lint::apply_lint_fixes(file_path, input_text, config)?;
   let source_text = linted_text.as_deref().unwrap_or(input_text);
-  let options = resolve_options(file_path, config);
+  let options = resolve_options(file_path, input_text, config);
   let printed = format_module_source(source_text, options)?;
   let code = printed.into_code();
   if code == input_text { Ok(None) } else { Ok(Some(code)) }
@@ -33,7 +35,7 @@ pub fn format_text_range(
   range: Range<usize>,
   config: &Configuration,
 ) -> Result<Option<String>> {
-  let options = resolve_options(file_path, config);
+  let options = resolve_options(file_path, input_text, config);
   if options.source_type().is_ipynb() {
     return Ok(None);
   }
@@ -62,7 +64,7 @@ pub fn format_text_range(
   }
 }
 
-fn resolve_options(file_path: &Path, config: &Configuration) -> PyFormatOptions {
+fn resolve_options(file_path: &Path, input_text: &str, config: &Configuration) -> PyFormatOptions {
   let mut options = PyFormatOptions::from_extension(file_path);
   if let Some(indent_style) = &config.indent_style {
     options = options.with_indent_style(match indent_style {
@@ -78,6 +80,10 @@ fn resolve_options(file_path: &Path, config: &Configuration) -> PyFormatOptions 
   }
   if let Some(line_ending) = config.line_ending {
     options = options.with_line_ending(match line_ending {
+      crate::configuration::LineEnding::Auto => match resolve_new_line_kind(input_text, NewLineKind::Auto) {
+        "\r\n" => LineEnding::CarriageReturnLineFeed,
+        _ => LineEnding::LineFeed,
+      },
       crate::configuration::LineEnding::LineFeed => LineEnding::LineFeed,
       crate::configuration::LineEnding::CarriageReturnLineFeed => LineEnding::CarriageReturnLineFeed,
       crate::configuration::LineEnding::CarriageReturn => LineEnding::CarriageReturn,

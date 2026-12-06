@@ -42,6 +42,7 @@ generate_str_to_from![IndentStyle, [Tab, "tab"], [Space, "space"]];
 #[derive(Clone, PartialEq, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum LineEnding {
+  Auto,
   LineFeed,
   CarriageReturnLineFeed,
   CarriageReturn,
@@ -49,6 +50,7 @@ pub enum LineEnding {
 
 generate_str_to_from![
   LineEnding,
+  [Auto, "auto"],
   [LineFeed, "lf"],
   [CarriageReturnLineFeed, "cr-lf"],
   [CarriageReturn, "cr"]

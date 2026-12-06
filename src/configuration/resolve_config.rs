@@ -83,8 +83,8 @@ pub fn resolve_config(
     indent_style: get_nullable_value(&mut config, "indentStyle", &mut diagnostics),
     line_ending: get_nullable_value(&mut config, "lineEnding", &mut diagnostics).or(global_config.new_line_kind.map(
       |l| match l {
-        // not ideal
-        NewLineKind::Auto | NewLineKind::LineFeed => LineEnding::LineFeed,
+        NewLineKind::Auto => LineEnding::Auto,
+        NewLineKind::LineFeed => LineEnding::LineFeed,
         NewLineKind::CarriageReturnLineFeed => LineEnding::CarriageReturnLineFeed,
       },
     )),
