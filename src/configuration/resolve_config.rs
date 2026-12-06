@@ -1,3 +1,4 @@
+use super::IndentStyle;
 use super::LineEnding;
 use super::{Configuration, FixLintErrors};
 use dprint_core::configuration::*;
@@ -80,7 +81,12 @@ pub fn resolve_config(
         .map(|l| std::cmp::min(u16::MAX as u32, l) as u16),
     ),
     indent_width: get_nullable_value(&mut config, "indentWidth", &mut diagnostics).or(global_config.indent_width),
-    indent_style: get_nullable_value(&mut config, "indentStyle", &mut diagnostics),
+    indent_style: get_nullable_value(&mut config, "indentStyle", &mut diagnostics).or(global_config.use_tabs.map(
+      |use_tabs| match use_tabs {
+        true => IndentStyle::Tab,
+        false => IndentStyle::Space,
+      },
+    )),
     line_ending: get_nullable_value(&mut config, "lineEnding", &mut diagnostics).or(global_config.new_line_kind.map(
       |l| match l {
         NewLineKind::Auto => LineEnding::Auto,

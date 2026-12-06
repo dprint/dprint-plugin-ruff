@@ -284,6 +284,26 @@ fn global_line_width_is_clamped_and_respects_plugin_override() {
 }
 
 #[test]
+fn global_use_tabs_sets_indent_style_and_respects_plugin_override() {
+  let global_config = GlobalConfiguration {
+    use_tabs: Some(true),
+    ..Default::default()
+  };
+  let file_path = PathBuf::from("file.py");
+  let source = "def f():\n    return 1\n";
+
+  let config = resolve_config(ConfigKeyMap::new(), &global_config).config;
+  assert_eq!(
+    format_text(&file_path, source, &config).unwrap().as_deref(),
+    Some("def f():\n\treturn 1\n")
+  );
+
+  let plugin_config: ConfigKeyMap = serde_json::from_value(json!({ "indentStyle": "space" })).unwrap();
+  let config = resolve_config(plugin_config, &global_config).config;
+  assert_eq!(format_text(&file_path, source, &config).unwrap(), None);
+}
+
+#[test]
 fn global_new_line_kind_auto_keeps_each_file_line_endings() {
   let global_config = GlobalConfiguration {
     new_line_kind: Some(NewLineKind::Auto),
