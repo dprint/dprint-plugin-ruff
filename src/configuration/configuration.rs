@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::sync::OnceLock;
 
+use crate::format_text::FormatError;
 use dprint_core::configuration::ParseConfigurationError;
 use ruff_linter::settings::LinterSettings;
 use ruff_python_ast::PythonVersion;
@@ -203,16 +204,12 @@ impl LinterSettingsCache {
   /// Gets the settings, or `None` when no lint fixes are enabled.
   pub(crate) fn get_or_resolve(
     &self,
-    resolve: impl FnOnce() -> anyhow::Result<Option<LinterSettings>>,
-  ) -> anyhow::Result<Option<&LinterSettings>> {
-    let resolved = self.0.get_or_init(|| {
-      resolve()
-        .map(|settings| settings.map(Arc::new))
-        .map_err(|error| error.to_string())
-    });
+    resolve: impl FnOnce() -> Result<Option<LinterSettings>, String>,
+  ) -> Result<Option<&LinterSettings>, FormatError> {
+    let resolved = self.0.get_or_init(|| resolve().map(|settings| settings.map(Arc::new)));
     match resolved {
       Ok(settings) => Ok(settings.as_deref()),
-      Err(message) => Err(anyhow::anyhow!("{message}")),
+      Err(message) => Err(FormatError::Config(message.clone())),
     }
   }
 }
