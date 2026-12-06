@@ -284,6 +284,50 @@ fn global_line_width_is_clamped_and_respects_plugin_override() {
 }
 
 #[test]
+fn global_new_line_kind_auto_keeps_each_file_line_endings() {
+  let global_config = GlobalConfiguration {
+    new_line_kind: Some(NewLineKind::Auto),
+    ..Default::default()
+  };
+  let config = resolve_config(ConfigKeyMap::new(), &global_config).config;
+  let file_path = PathBuf::from("file.py");
+
+  assert_eq!(
+    format_text(&file_path, "x  =  1\r\ny  =  2\r\n", &config)
+      .unwrap()
+      .as_deref(),
+    Some("x = 1\r\ny = 2\r\n")
+  );
+  assert_eq!(
+    format_text(&file_path, "x  =  1\ny  =  2\n", &config)
+      .unwrap()
+      .as_deref(),
+    Some("x = 1\ny = 2\n")
+  );
+  assert_eq!(format_text(&file_path, "x = 1\r\n", &config).unwrap(), None);
+  let source = "x  =  1\r\ny  =  2\r\n";
+  assert_eq!(
+    format_text_range(&file_path, source, range_of(source, "y  =  2"), &config)
+      .unwrap()
+      .as_deref(),
+    Some("x  =  1\r\ny = 2\r\n")
+  );
+}
+
+#[test]
+fn line_ending_auto_keeps_each_file_line_endings() {
+  let file_path = PathBuf::from("file.py");
+  assert_eq!(
+    format_resolved(&file_path, "x  =  1\r\n", json!({ "lineEnding": "auto" })),
+    "x = 1\r\n"
+  );
+  assert_eq!(
+    format_resolved(&file_path, "x  =  1\n", json!({ "lineEnding": "auto" })),
+    "x = 1\n"
+  );
+}
+
+#[test]
 fn should_fail_on_parse_error_js() {
   let config = Configuration::default();
   let err = format_text(&PathBuf::from("./file.py"), "$*&(#*$&#", &config).unwrap_err();

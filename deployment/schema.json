@@ -134,6 +134,9 @@
       "type": "string",
       "default": "lf",
       "oneOf": [{
+        "const": "auto",
+        "description": "For each file, uses the last line ending found in the file."
+      }, {
         "const": "lf",
         "description": "Use line feeds."
       }, {
