@@ -1,9 +1,12 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use crate::configuration::{Configuration, FixLintErrors, parse_known_module};
+use crate::configuration::Configuration;
+use crate::configuration::FixLintErrors;
+use crate::configuration::parse_known_module;
 use crate::format_text::FormatError;
-use ruff_linter::line_width::{IndentWidth, LineLength};
+use ruff_linter::line_width::IndentWidth;
+use ruff_linter::line_width::LineLength;
 use ruff_linter::linter::lint_fix;
 use ruff_linter::registry::Rule;
 use ruff_linter::rules::isort::categorize::KnownModules;
@@ -14,8 +17,10 @@ use ruff_linter::settings::types::IdentifierPattern;
 use ruff_linter::settings::types::UnsafeFixes;
 use ruff_linter::source_kind::SourceKind;
 use ruff_python_ast::PySourceType;
-use ruff_python_semantic::{NameImport, NameImports};
-use serde::de::{Deserialize, value::StrDeserializer};
+use ruff_python_semantic::NameImport;
+use ruff_python_semantic::NameImports;
+use serde::de::Deserialize;
+use serde::de::value::StrDeserializer;
 
 pub(crate) fn apply_lint_fixes(
   file_path: &Path,

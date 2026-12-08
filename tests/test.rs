@@ -1,13 +1,16 @@
 extern crate dprint_development;
 extern crate dprint_plugin_ruff;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use dprint_core::configuration::*;
 use dprint_development::*;
+use dprint_plugin_ruff::configuration::Configuration;
+use dprint_plugin_ruff::configuration::FixLintErrors;
+use dprint_plugin_ruff::configuration::TargetVersion;
 use dprint_plugin_ruff::configuration::resolve_config;
-use dprint_plugin_ruff::configuration::{Configuration, FixLintErrors, TargetVersion};
 use dprint_plugin_ruff::*;
 use pretty_assertions::assert_eq;
 use ruff_python_ast::PythonVersion;

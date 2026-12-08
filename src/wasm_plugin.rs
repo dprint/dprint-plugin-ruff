@@ -1,6 +1,8 @@
-use super::configuration::{Configuration, resolve_config};
+use super::configuration::Configuration;
+use super::configuration::resolve_config;
 
-use dprint_core::configuration::{ConfigKeyMap, GlobalConfiguration};
+use dprint_core::configuration::ConfigKeyMap;
+use dprint_core::configuration::GlobalConfiguration;
 use dprint_core::generate_plugin_code;
 use dprint_core::plugins::CheckConfigUpdatesMessage;
 use dprint_core::plugins::ConfigChange;
