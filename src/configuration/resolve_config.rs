@@ -1,10 +1,12 @@
+use super::Configuration;
+use super::FixLintErrors;
 use super::IndentStyle;
 use super::LineEnding;
-use super::{Configuration, FixLintErrors};
 use dprint_core::configuration::*;
 use ruff_linter::settings::types::IdentifierPattern;
 use ruff_python_semantic::NameImports;
-use serde::de::{Deserialize, value::StrDeserializer};
+use serde::de::Deserialize;
+use serde::de::value::StrDeserializer;
 
 /// Resolves configuration from a collection of key value strings.
 ///
