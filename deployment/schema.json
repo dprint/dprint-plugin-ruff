@@ -18,7 +18,6 @@
     ],
     "configExcludes": []
   },
-  "x-overview": "Wrapper plugin that formats Python code via [Ruff](https://docs.astral.sh/ruff/).\n\nFormats .py and .pyi files.\n\nNote: For formatting .ipynb files, use the [Jupyter plugin](/plugins/jupyter) along with this plugin.\n\n## Install and Setup\n\nIn your project's directory with a dprint.json file, run:\n\n```shellsession\ndprint add ruff\n```\n\nThis will update your config file to have an entry for the plugin. Then optionally specify a `\"ruff\"` property to add configuration:\n\n```json\n{\n  \"ruff\": {\n    // ruff's config goes here\n  },\n  \"plugins\": [\n    \"npm:@dprint/ruff@x.x.x\"\n  ]\n}\n```\n",
   "x-playground": {
     "input": [
       "import sys",
