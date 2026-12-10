@@ -4,7 +4,7 @@ Formats .py and .pyi files.
 
 Note: For formatting .ipynb files, use the [Jupyter plugin](/plugins/jupyter) along with this plugin.
 
-## Install and Setup
+## Install and setup
 
 In your project's directory with a dprint.json file, run:
 
@@ -14,7 +14,7 @@ dprint add ruff
 
 This will update your config file to have an entry for the plugin. Then optionally specify a `"ruff"` property to add configuration:
 
-```json
+```jsonc
 {
   "ruff": {
     // ruff's config goes here
