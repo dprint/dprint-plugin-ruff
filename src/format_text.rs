@@ -25,9 +25,16 @@ pub enum FormatError {
   /// Ruff failed to apply the lint fixes.
   #[error("{0}")]
   Lint(anyhow::Error),
-  /// The text could not be parsed or formatted by Ruff.
+  /// The text could not be parsed.
+  #[error("Syntax error at line {line}, column {column}: {message}")]
+  Syntax {
+    line: usize,
+    column: usize,
+    message: String,
+  },
+  /// Ruff failed to format the text.
   #[error(transparent)]
-  Format(#[from] FormatModuleError),
+  Format(FormatModuleError),
   /// The range to format is larger than Ruff supports.
   #[error(transparent)]
   RangeTooLarge(#[from] TryFromIntError),
@@ -37,7 +44,7 @@ pub fn format_text(file_path: &Path, input_text: &str, config: &Configuration) -
   let linted_text = crate::lint::apply_lint_fixes(file_path, input_text, config)?;
   let source_text = linted_text.as_deref().unwrap_or(input_text);
   let options = resolve_options(file_path, input_text, config);
-  let printed = format_module_source(source_text, options)?;
+  let printed = format_module_source(source_text, options).map_err(|error| to_format_error(error, source_text))?;
   let code = printed.into_code();
   if code == input_text { Ok(None) } else { Ok(Some(code)) }
 }
@@ -66,7 +73,7 @@ pub fn format_text_range(
 
   let range = clamp_to_char_boundaries(text, range);
   let range = TextRange::new(TextSize::try_from(range.start)?, TextSize::try_from(range.end)?);
-  let printed = format_range(text, range, options)?;
+  let printed = format_range(text, range, options).map_err(|error| to_format_error(error, text))?;
   let source_range = Range::<usize>::from(printed.source_range());
   let code = printed.as_code();
 
@@ -169,6 +176,38 @@ fn clamp_to_char_boundaries(text: &str, range: Range<usize>) -> Range<usize> {
     end += 1;
   }
   start..end
+}
+
+/// Converts a parse error to one with the line and column of the error.
+///
+/// Ruff's parse error has the byte range of the error instead, and its source is the
+/// same message without the range. dprint writes an error's sources after its message,
+/// so the message would be written twice.
+fn to_format_error(error: FormatModuleError, text: &str) -> FormatError {
+  match error {
+    FormatModuleError::ParseError(error) => {
+      let (line, column) = line_and_column(text, error.location.start().into());
+      FormatError::Syntax {
+        line,
+        column,
+        message: error.error.to_string(),
+      }
+    }
+    error => FormatError::Format(error),
+  }
+}
+
+/// Gets the one-based line and column of the byte offset, where the column counts characters.
+fn line_and_column(text: &str, offset: usize) -> (usize, usize) {
+  let mut offset = offset.min(text.len());
+  while !text.is_char_boundary(offset) {
+    offset -= 1;
+  }
+  let text_before = &text[..offset];
+  let line_start = text_before.rfind('\n').map_or(0, |index| index + 1);
+  let line = text_before.matches('\n').count() + 1;
+  let column = text_before[line_start..].chars().count() + 1;
+  (line, column)
 }
 
 #[cfg(test)]
