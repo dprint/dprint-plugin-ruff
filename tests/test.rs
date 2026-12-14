@@ -382,6 +382,23 @@ fn parse_error_has_line_and_column() {
 }
 
 #[test]
+fn parse_error_line_and_column_are_ruffs() {
+  let config = Configuration::default();
+  // a lone carriage return ends a line, which the plugin writes with `"lineEnding": "cr"`
+  let err = format_text(&PathBuf::from("./file.py"), "x = 1\rdef f(:\r", &config).unwrap_err();
+  assert_eq!(
+    err.to_string(),
+    "Syntax error at line 2, column 7: Expected a parameter or the end of the parameter list"
+  );
+  // a byte order mark isn't a column
+  let err = format_text(&PathBuf::from("./file.py"), "\u{FEFF}def f(:\n", &config).unwrap_err();
+  assert_eq!(
+    err.to_string(),
+    "Syntax error at line 1, column 7: Expected a parameter or the end of the parameter list"
+  );
+}
+
+#[test]
 fn docstring_code_line_width_validates_and_serializes() {
   for value in [json!(1), json!(30), json!(65535), json!("dynamic")] {
     let result = resolve_config_from_json(json!({ "docstringCodeLineWidth": value }));

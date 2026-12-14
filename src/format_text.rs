@@ -13,6 +13,9 @@ use ruff_python_formatter::PyFormatOptions;
 use ruff_python_formatter::QuoteStyle;
 use ruff_python_formatter::format_module_source;
 use ruff_python_formatter::format_range;
+use ruff_python_parser::ParseErrorType;
+use ruff_source_file::LineIndex;
+use ruff_text_size::TextLen;
 use ruff_text_size::TextRange;
 use ruff_text_size::TextSize;
 
@@ -26,11 +29,11 @@ pub enum FormatError {
   #[error("{0}")]
   Lint(anyhow::Error),
   /// The text could not be parsed.
-  #[error("Syntax error at line {line}, column {column}: {message}")]
+  #[error("Syntax error at line {line}, column {column}: {error}")]
   Syntax {
     line: usize,
     column: usize,
-    message: String,
+    error: ParseErrorType,
   },
   /// Ruff failed to format the text.
   #[error(transparent)]
@@ -178,7 +181,8 @@ fn clamp_to_char_boundaries(text: &str, range: Range<usize>) -> Range<usize> {
   start..end
 }
 
-/// Converts a parse error to one with the line and column of the error.
+/// Converts a parse error to one with the line and column of the error, which are
+/// counted the way Ruff counts them (ex. a lone carriage return ends a line too).
 ///
 /// Ruff's parse error has the byte range of the error instead, and its source is the
 /// same message without the range. dprint writes an error's sources after its message,
@@ -186,28 +190,17 @@ fn clamp_to_char_boundaries(text: &str, range: Range<usize>) -> Range<usize> {
 fn to_format_error(error: FormatModuleError, text: &str) -> FormatError {
   match error {
     FormatModuleError::ParseError(error) => {
-      let (line, column) = line_and_column(text, error.location.start().into());
+      // the offset is always in the text, but finding the line and column panics past it
+      let offset = error.location.start().min(text.text_len());
+      let location = LineIndex::from_source_text(text).line_column(offset, text);
       FormatError::Syntax {
-        line,
-        column,
-        message: error.error.to_string(),
+        line: location.line.get(),
+        column: location.column.get(),
+        error: error.error,
       }
     }
     error => FormatError::Format(error),
   }
-}
-
-/// Gets the one-based line and column of the byte offset, where the column counts characters.
-fn line_and_column(text: &str, offset: usize) -> (usize, usize) {
-  let mut offset = offset.min(text.len());
-  while !text.is_char_boundary(offset) {
-    offset -= 1;
-  }
-  let text_before = &text[..offset];
-  let line_start = text_before.rfind('\n').map_or(0, |index| index + 1);
-  let line = text_before.matches('\n').count() + 1;
-  let column = text_before[line_start..].chars().count() + 1;
-  (line, column)
 }
 
 #[cfg(test)]
