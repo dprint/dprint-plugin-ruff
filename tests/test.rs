@@ -355,8 +355,47 @@ fn line_ending_auto_keeps_each_file_line_endings() {
 fn should_fail_on_parse_error_js() {
   let config = Configuration::default();
   let err = format_text(&PathBuf::from("./file.py"), "$*&(#*$&#", &config).unwrap_err();
-  assert_eq!(err.to_string(), r#"Got unexpected token $ at byte range 0..1"#);
-  assert!(matches!(err, FormatError::Format(_)), "unexpected error: {err:?}");
+  assert_eq!(
+    err.to_string(),
+    "Syntax error at line 1, column 1: Got unexpected token $"
+  );
+  assert!(matches!(err, FormatError::Syntax { .. }), "unexpected error: {err:?}");
+  // dprint writes an error's sources after its message, which already has the parse error
+  assert!(std::error::Error::source(&err).is_none());
+}
+
+#[test]
+fn parse_error_has_line_and_column() {
+  let config = Configuration::default();
+  // the column counts characters rather than bytes
+  let err = format_text(&PathBuf::from("./file.py"), "x = 1\r\ndef f(é, :\n", &config).unwrap_err();
+  assert_eq!(
+    err.to_string(),
+    "Syntax error at line 2, column 10: Expected `,`, found `:`"
+  );
+  let err = format_text_range(&PathBuf::from("./file.py"), "x  =  1\ny = (\n", 0..1, &config).unwrap_err();
+  assert_eq!(
+    err.to_string(),
+    "Syntax error at line 3, column 1: unexpected EOF while parsing"
+  );
+  assert!(std::error::Error::source(&err).is_none());
+}
+
+#[test]
+fn parse_error_line_and_column_are_ruffs() {
+  let config = Configuration::default();
+  // a lone carriage return ends a line, which the plugin writes with `"lineEnding": "cr"`
+  let err = format_text(&PathBuf::from("./file.py"), "x = 1\rdef f(:\r", &config).unwrap_err();
+  assert_eq!(
+    err.to_string(),
+    "Syntax error at line 2, column 7: Expected a parameter or the end of the parameter list"
+  );
+  // a byte order mark isn't a column
+  let err = format_text(&PathBuf::from("./file.py"), "\u{FEFF}def f(:\n", &config).unwrap_err();
+  assert_eq!(
+    err.to_string(),
+    "Syntax error at line 1, column 7: Expected a parameter or the end of the parameter list"
+  );
 }
 
 #[test]

@@ -13,6 +13,9 @@ use ruff_python_formatter::PyFormatOptions;
 use ruff_python_formatter::QuoteStyle;
 use ruff_python_formatter::format_module_source;
 use ruff_python_formatter::format_range;
+use ruff_python_parser::ParseErrorType;
+use ruff_source_file::LineIndex;
+use ruff_text_size::TextLen;
 use ruff_text_size::TextRange;
 use ruff_text_size::TextSize;
 
@@ -25,9 +28,16 @@ pub enum FormatError {
   /// Ruff failed to apply the lint fixes.
   #[error("{0}")]
   Lint(anyhow::Error),
-  /// The text could not be parsed or formatted by Ruff.
+  /// The text could not be parsed.
+  #[error("Syntax error at line {line}, column {column}: {error}")]
+  Syntax {
+    line: usize,
+    column: usize,
+    error: ParseErrorType,
+  },
+  /// Ruff failed to format the text.
   #[error(transparent)]
-  Format(#[from] FormatModuleError),
+  Format(FormatModuleError),
   /// The range to format is larger than Ruff supports.
   #[error(transparent)]
   RangeTooLarge(#[from] TryFromIntError),
@@ -37,7 +47,7 @@ pub fn format_text(file_path: &Path, input_text: &str, config: &Configuration) -
   let linted_text = crate::lint::apply_lint_fixes(file_path, input_text, config)?;
   let source_text = linted_text.as_deref().unwrap_or(input_text);
   let options = resolve_options(file_path, input_text, config);
-  let printed = format_module_source(source_text, options)?;
+  let printed = format_module_source(source_text, options).map_err(|error| to_format_error(error, source_text))?;
   let code = printed.into_code();
   if code == input_text { Ok(None) } else { Ok(Some(code)) }
 }
@@ -66,7 +76,7 @@ pub fn format_text_range(
 
   let range = clamp_to_char_boundaries(text, range);
   let range = TextRange::new(TextSize::try_from(range.start)?, TextSize::try_from(range.end)?);
-  let printed = format_range(text, range, options)?;
+  let printed = format_range(text, range, options).map_err(|error| to_format_error(error, text))?;
   let source_range = Range::<usize>::from(printed.source_range());
   let code = printed.as_code();
 
@@ -169,6 +179,28 @@ fn clamp_to_char_boundaries(text: &str, range: Range<usize>) -> Range<usize> {
     end += 1;
   }
   start..end
+}
+
+/// Converts a parse error to one with the line and column of the error, which are
+/// counted the way Ruff counts them (ex. a lone carriage return ends a line too).
+///
+/// Ruff's parse error has the byte range of the error instead, and its source is the
+/// same message without the range. dprint writes an error's sources after its message,
+/// so the message would be written twice.
+fn to_format_error(error: FormatModuleError, text: &str) -> FormatError {
+  match error {
+    FormatModuleError::ParseError(error) => {
+      // the offset is always in the text, but finding the line and column panics past it
+      let offset = error.location.start().min(text.text_len());
+      let location = LineIndex::from_source_text(text).line_column(offset, text);
+      FormatError::Syntax {
+        line: location.line.get(),
+        column: location.column.get(),
+        error: error.error,
+      }
+    }
+    error => FormatError::Format(error),
+  }
 }
 
 #[cfg(test)]

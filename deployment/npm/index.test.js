@@ -41,3 +41,9 @@ assertFormat(
   versionInput,
   "import os\nimport tomllib\n\nimport requests\n",
 );
+
+// a syntax error says where it is, and is written once rather than again as the error's source
+formatter.setConfig({}, {});
+assert.throws(() => formatter.formatText({ filePath: "file.py", fileText: "x = 1\ndef f(:\n" }), {
+  message: "Syntax error at line 2, column 7: Expected a parameter or the end of the parameter list",
+});
